@@ -21,7 +21,7 @@ h1{font-size:30px;line-height:1.1;margin:0 0 4px;font-weight:700;letter-spacing:
 label.f{display:block;font-size:13px;color:var(--dim);margin:16px 0 6px}
 textarea{width:100%;min-height:38vh;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:17px;line-height:1.45;resize:vertical}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
-select,input[type=number]{width:100%;height:46px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;-webkit-appearance:none;appearance:none}
+select{width:100%;height:46px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;-webkit-appearance:none;appearance:none}
 input[type=range]{width:100%;accent-color:#fff;height:32px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .row span{font-size:15px}
@@ -60,10 +60,14 @@ input[type=range]{width:100%;accent-color:#fff;height:32px}
 #rec{width:76px;height:76px;justify-self:center;border-radius:50%;border:4px solid #fff;background:transparent;padding:6px}
 #rec i{display:block;width:100%;height:100%;border-radius:50%;background:var(--accent);transition:.2s}
 #rec.on i{border-radius:8px;transform:scale(.55)}
-#speedBox{display:flex;align-items:center;gap:10px;margin-top:12px}
-#speedBox span{font-size:13px;color:#ddd;width:5.5em;font-variant-numeric:tabular-nums}
+.sl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.sl span{font-size:13px;color:#ddd;width:5.8em;flex:none;font-variant-numeric:tabular-nums}
+#lvl{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:8px}
+#lvl i{display:block;height:100%;width:0;background:#34c759;transition:width .08s linear}
+#lvl i.hot{background:#ff9f0a}
 
 #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:700;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none}
+#comp{position:fixed;left:-9999px;top:0;width:2px;height:2px}
 
 /* ---------- Review ---------- */
 #review{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px)}
@@ -106,8 +110,8 @@ input[type=range]{width:100%;accent-color:#fff;height:32px}
     <div>
       <label class="f" for="orient">Orientation</label>
       <select id="orient">
-        <option value="portrait" selected>Portrait (Reels, Shorts)</option>
-        <option value="landscape">Landscape (YouTube)</option>
+        <option value="portrait" selected>Portrait 9:16 (Reels, Shorts)</option>
+        <option value="landscape">Landscape 16:9 (YouTube)</option>
       </select>
     </div>
     <div>
@@ -124,14 +128,16 @@ input[type=range]{width:100%;accent-color:#fff;height:32px}
   <input type="range" id="size" min="20" max="56" step="1">
   <label class="f" for="width">Text width (narrower keeps eyes nearer the lens): <b id="widthV"></b></label>
   <input type="range" id="width" min="50" max="100" step="2">
+  <label class="f" for="boost">Mic boost: <b id="boostV"></b></label>
+  <input type="range" id="boost" min="1" max="4" step="0.1">
 
   <div class="row"><div><span>Mirror preview</span><small>Like a mirror. The saved video is never mirrored.</small></div><label class="sw"><input type="checkbox" id="mirror" checked><i></i></label></div>
   <div class="row"><div><span>Start scrolling with recording</span><small>Otherwise, tap the text to start.</small></div><label class="sw"><input type="checkbox" id="autoscroll" checked><i></i></label></div>
-  <div class="row"><div><span>Reduce background noise</span><small>Good for noisy rooms. Turn off for the most natural voice.</small></div><label class="sw"><input type="checkbox" id="ns"><i></i></label></div>
+  <div class="row"><div><span>Reduce background noise</span><small>Good for noisy rooms, fans or AC.</small></div><label class="sw"><input type="checkbox" id="ns" checked><i></i></label></div>
 
   <button class="big" id="go">Open camera</button>
   <div id="setupErr" class="err hide"></div>
-  <p class="note">Tips: tap the script to pause or resume. Drag the text to move it back or forward, and drag the handle under it to resize the strip. Your script and settings stay on this phone.</p>
+  <p class="note">Tips: tap the script to pause or resume. Drag the text to move it back or forward, and drag the handle under it to resize the strip. Speak at your normal volume and watch the green mic bar: aim for it to reach about halfway. Your script and settings stay on this phone.</p>
 </section>
 
 <!-- STUDIO -->
@@ -152,9 +158,12 @@ input[type=range]{width:100%;accent-color:#fff;height:32px}
       <button class="cb" id="play">Play</button>
       <button class="cb" id="flip">Flip</button>
     </div>
-    <div id="speedBox"><span id="spdV">Speed 40</span><input type="range" id="speed" min="5" max="160" step="1"></div>
+    <div class="sl"><span id="spdV">Speed 40</span><input type="range" id="speed" min="5" max="160" step="1"></div>
+    <div class="sl"><span id="micV">Mic 2.0×</span><input type="range" id="boost2" min="1" max="4" step="0.1"></div>
+    <div id="lvl"><i></i></div>
   </div>
 </section>
+<canvas id="comp"></canvas>
 
 <!-- REVIEW -->
 <section id="review" class="hide">
@@ -178,31 +187,37 @@ const store = {
 const SAMPLE = "Hi everyone, and welcome.\n\nThis is a sample script so you can see how the prompter works. Replace it with your own words.\n\nKeep your eyes on the yellow markers at the top. They sit just under the camera, so you appear to be looking straight at your viewer.\n\nTap the text to pause. Drag it to go back a line. Use the slider to change the speed.\n\nThanks for watching.";
 
 // ---- restore settings ----
-const fields = ['res','fps','orient','cd','size','width'];
+const fields = ['res','fps','orient','cd','size','width','boost'];
 const checks = ['mirror','autoscroll','ns'];
 $('script').value = store.get('script', SAMPLE);
-const defaults = {res:'1080',fps:'30',orient:'portrait',cd:'3',size:'30',width:'84'};
+const defaults = {res:'1080',fps:'30',orient:'portrait',cd:'3',size:'30',width:'84',boost:'2'};
 fields.forEach(f => { $(f).value = store.get(f, defaults[f]); });
 checks.forEach(c => { $(c).checked = store.get(c, $(c).checked); });
 let speed = store.get('speed', 40);
 let stripH = store.get('stripH', 170);
 let flipped = false;
 
-const showVals = () => { $('sizeV').textContent = $('size').value + 'px'; $('widthV').textContent = $('width').value + '%'; };
+const showVals = () => {
+  $('sizeV').textContent = $('size').value + 'px';
+  $('widthV').textContent = $('width').value + '%';
+  $('boostV').textContent = (+$('boost').value).toFixed(1) + '×';
+};
 showVals();
-$('size').oninput = $('width').oninput = showVals;
+$('size').oninput = $('width').oninput = $('boost').oninput = showVals;
 $('script').oninput = () => store.set('script', $('script').value);
 
 // ---- state ----
 let stream = null, recorder = null, chunks = [], recStart = 0, timerId = 0, wakeLock = null;
 let offset = 0, scrolling = false, lastT = 0, blobUrl = null, lastFile = null;
+let actx = null, gainNode = null, analyser = null, audioOut = null, meterOn = false;
+let drawing = false, compTrack = null;
 
 function saveSettings(){
   fields.forEach(f => store.set(f, $(f).value));
   checks.forEach(c => store.set(c, $(c).checked));
 }
-
 function showErr(msg){ const e = $('setupErr'); e.textContent = msg; e.classList.remove('hide'); }
+const even = n => Math.max(2, Math.round(n / 2) * 2);
 
 // ---- camera ----
 async function openCamera(){
@@ -212,16 +227,18 @@ async function openCamera(){
     showErr("This browser can't reach the camera from here. Open the page from a web address that starts with https:// in Safari or Chrome.");
     return;
   }
-  const h = +$('res').value, w = Math.round(h * 16 / 9), fps = +$('fps').value;
+  // Create the audio engine now, while we still have the tap (iOS requires it).
+  try{ actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); }catch(e){ actx = null; }
+
+  const res = +$('res').value, fps = +$('fps').value;
   const portrait = $('orient').value === 'portrait';
-  const video = {
-    facingMode: 'user',
-    width:  { ideal: portrait ? h : w },
-    height: { ideal: portrait ? w : h },
-    frameRate: { ideal: fps }
-  };
-  const ns = $('ns').checked;
-  const audio = { echoCancellation: ns, noiseSuppression: ns, autoGainControl: ns, channelCount: 2, sampleRate: 48000 };
+  // Portrait is cut from the centre of a large landscape frame, so ask for the
+  // biggest frame the camera has. Landscape asks for the chosen size.
+  const video = portrait
+    ? { facingMode:'user', width:{ ideal:3840 }, height:{ ideal:2160 }, frameRate:{ ideal:fps } }
+    : { facingMode:'user', width:{ ideal:Math.round(res*16/9) }, height:{ ideal:res }, frameRate:{ ideal:fps } };
+  // Keep iOS voice processing on (turning it off makes the mic very quiet).
+  const audio = { echoCancellation:true, autoGainControl:true, noiseSuppression:$('ns').checked };
   try{
     stopStream();
     stream = await navigator.mediaDevices.getUserMedia({ video, audio });
@@ -237,12 +254,9 @@ async function openCamera(){
   $('cam').srcObject = stream;
   $('cam').classList.toggle('mirror', $('mirror').checked);
   try{ await $('cam').play(); }catch(e){}
-  const s = stream.getVideoTracks()[0].getSettings();
-  const updateSpec = () => {
-    const vw = $('cam').videoWidth || s.width, vh = $('cam').videoHeight || s.height;
-    $('spec').textContent = (vw && vh ? vw + '×' + vh : '') + (s.frameRate ? ' · ' + Math.round(s.frameRate) + ' fps' : '');
-  };
-  updateSpec(); $('cam').onloadedmetadata = updateSpec;
+  $('cam').onloadedmetadata = updateSpec;
+  setTimeout(updateSpec, 600);
+  setupAudio();
 
   // prompter
   $('txt').textContent = $('script').value.trim() || SAMPLE;
@@ -250,6 +264,7 @@ async function openCamera(){
   $('studio').style.setProperty('--w', $('width').value + '%');
   setStripH(stripH);
   $('speed').value = speed; showSpeed();
+  $('boost2').value = $('boost').value; showBoost();
   offset = 0; applyOffset(); setScrolling(false);
 
   $('setup').classList.add('hide');
@@ -257,12 +272,87 @@ async function openCamera(){
   keepAwake();
 }
 
-function stopStream(){ if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; } }
+function stopStream(){
+  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  stopDrawing();
+  meterOn = false;
+}
 
 async function keepAwake(){
   try{ if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stream) keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && stream){ keepAwake(); try{ actx && actx.resume(); }catch(e){} }
+});
+
+// ---- output frame: crop camera frames to the chosen orientation ----
+function outputPlan(){
+  const v = $('cam'), vw = v.videoWidth, vh = v.videoHeight;
+  if (!vw || !vh) return null;
+  const wantPortrait = $('orient').value === 'portrait';
+  const res = +$('res').value, longMax = Math.round(res * 16 / 9);
+  let cw, ch;
+  if (wantPortrait){ ch = vh; cw = Math.min(vw, vh * 9 / 16); if (cw === vw) ch = vw * 16 / 9; }
+  else            { cw = vw; ch = Math.min(vh, vw * 9 / 16); if (ch === vh) cw = vh * 16 / 9; }
+  const scale = Math.min(1, longMax / Math.max(cw, ch));
+  return { sx:(vw - cw) / 2, sy:(vh - ch) / 2, cw, ch, W:even(cw * scale), H:even(ch * scale), vw, vh };
+}
+function updateSpec(){
+  const p = outputPlan(); if (!p) return;
+  const s = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings() : {};
+  $('spec').textContent = p.W + '×' + p.H + (s.frameRate ? ' · ' + Math.round(s.frameRate) + ' fps' : '');
+}
+function startDrawing(){
+  const p = outputPlan(), c = $('comp'), ctx = c.getContext('2d', { alpha:false });
+  const v = $('cam'), fps = +$('fps').value;
+  c.width = p.W; c.height = p.H;
+  ctx.imageSmoothingQuality = 'high';
+  drawing = true;
+  const draw = () => {
+    if (!drawing) return;
+    ctx.drawImage(v, p.sx, p.sy, p.cw, p.ch, 0, 0, p.W, p.H);
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(draw); else requestAnimationFrame(draw);
+  };
+  draw();
+  compTrack = c.captureStream(fps).getVideoTracks()[0];
+  return compTrack;
+}
+function stopDrawing(){ drawing = false; if (compTrack){ compTrack.stop(); compTrack = null; } }
+
+// ---- audio: boost + gentle limiter + level meter ----
+function setupAudio(){
+  audioOut = stream.getAudioTracks()[0] || null;
+  if (!actx || !audioOut) return;
+  try{
+    const src = actx.createMediaStreamSource(stream);
+    gainNode = actx.createGain();
+    gainNode.gain.value = +$('boost').value;
+    const lim = actx.createDynamicsCompressor();
+    lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 12;
+    lim.attack.value = 0.003; lim.release.value = 0.2;
+    analyser = actx.createAnalyser(); analyser.fftSize = 1024;
+    const dest = actx.createMediaStreamDestination();
+    src.connect(gainNode); gainNode.connect(lim); lim.connect(dest); lim.connect(analyser);
+    audioOut = dest.stream.getAudioTracks()[0];
+    meterOn = true; meter();
+  }catch(e){ audioOut = stream.getAudioTracks()[0]; }
+}
+function meter(){
+  if (!meterOn || !analyser) return;
+  const buf = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf);
+  let peak = 0; for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+  const pct = Math.min(100, Math.round(peak * 110));
+  const bar = $('lvl').firstElementChild;
+  bar.style.width = pct + '%'; bar.classList.toggle('hot', pct > 90);
+  requestAnimationFrame(meter);
+}
+function showBoost(){ $('micV').textContent = 'Mic ' + (+$('boost2').value).toFixed(1) + '×'; }
+$('boost2').oninput = e => {
+  const g = +e.target.value; showBoost();
+  if (gainNode) gainNode.gain.value = g;
+  $('boost').value = g; store.set('boost', String(g)); showVals();
+};
 
 // ---- prompter scrolling ----
 function setStripH(px){
@@ -307,14 +397,14 @@ $('grab').addEventListener('pointerup', () => { gr = null; });
 
 // ---- recording ----
 function pickType(){
-  const types = ['video/mp4;codecs=hvc1,mp4a.40.2','video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+  const types = ['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=hvc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
   if (!window.MediaRecorder) return null;
   return types.find(t => { try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } }) || '';
 }
-function bitrate(){
-  const vh = Math.min($('cam').videoWidth, $('cam').videoHeight) || +$('res').value;
+function bitrate(p){
+  const short = Math.min(p.W, p.H);
   const fpsBoost = +$('fps').value >= 50 ? 1.5 : 1;
-  return Math.round((vh >= 2000 ? 45e6 : vh >= 1000 ? 18e6 : 8e6) * fpsBoost);
+  return Math.round((short >= 2000 ? 45e6 : short >= 1000 ? 18e6 : short >= 700 ? 12e6 : 8e6) * fpsBoost);
 }
 async function countdown(n){
   const c = $('count');
@@ -326,15 +416,26 @@ $('rec').onclick = async () => {
   if (busy) return;
   if (recorder && recorder.state === 'recording'){ recorder.stop(); return; }
   const type = pickType();
-  if (type === null){ alertBox("Recording isn't supported in this browser. Update iOS, or try Safari."); return; }
+  if (type === null){ $('spec').textContent = "Recording isn't supported in this browser."; return; }
+  const p = outputPlan();
+  if (!p){ $('spec').textContent = 'Camera is still starting…'; return; }
   busy = true;
+  try{ actx && actx.resume(); }catch(e){}
   offset = 0; applyOffset(); setScrolling(false);
   const n = +$('cd').value; if (n) await countdown(n);
+
+  // Record the camera directly when its frame already matches; otherwise crop.
+  const raw = stream.getVideoTracks()[0];
+  const needsCrop = Math.abs(p.cw - p.vw) > 2 || Math.abs(p.ch - p.vh) > 2 || p.W !== even(p.vw);
+  const vTrack = needsCrop ? startDrawing() : raw;
+  const tracks = [vTrack]; if (audioOut) tracks.push(audioOut);
+  const recStream = new MediaStream(tracks);
+
   chunks = [];
   try{
-    recorder = new MediaRecorder(stream, { mimeType: type || undefined, videoBitsPerSecond: bitrate(), audioBitsPerSecond: 192000 });
+    recorder = new MediaRecorder(recStream, { mimeType: type || undefined, videoBitsPerSecond: bitrate(p), audioBitsPerSecond: 192000 });
   }catch(e){
-    recorder = new MediaRecorder(stream);
+    recorder = new MediaRecorder(recStream);
   }
   recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   recorder.onstop = finish;
@@ -351,13 +452,14 @@ function updTime(){
 }
 function finish(){
   clearInterval(timerId);
+  stopDrawing();
   $('rec').classList.remove('on'); $('time').classList.remove('on');
   setScrolling(false);
   const type = (recorder.mimeType || chunks[0]?.type || 'video/mp4').split(';')[0];
   const ext = type.includes('mp4') ? 'mp4' : 'webm';
   const blob = new Blob(chunks, { type });
-  const d = new Date(), p = x => String(x).padStart(2,'0');
-  const name = `Prompter ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${ext}`;
+  const d = new Date(), pd = x => String(x).padStart(2,'0');
+  const name = `Prompter ${d.getFullYear()}-${pd(d.getMonth()+1)}-${pd(d.getDate())} ${pd(d.getHours())}.${pd(d.getMinutes())}.${ext}`;
   lastFile = new File([blob], name, { type });
   if (blobUrl) URL.revokeObjectURL(blobUrl);
   blobUrl = URL.createObjectURL(blob);
@@ -388,9 +490,7 @@ $('back').onclick = () => {
   $('studio').classList.add('hide'); $('setup').classList.remove('hide');
 };
 $('go').onclick = openCamera;
-
-function alertBox(msg){ $('outInfo').textContent = msg; $('spec').textContent = msg; }
-addEventListener('resize', () => { if (stream) { setStripH(stripH); applyOffset(); } });
+addEventListener('resize', () => { if (stream){ setStripH(stripH); applyOffset(); updateSpec(); } });
 }
 </script>
 </body>
